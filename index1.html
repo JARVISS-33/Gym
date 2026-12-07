@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GYM BUDDY</title>
+<meta name="claude:search" content="GYM BUDDY is a personal gym planner. It shows today’s workout, a weekly and monthly calendar you can edit, an exercise library with generated illustrations, an Indian diet list and workout history. Dark fitness look, saved in the browser.">
+<style>
+:root{--bg:#0b0b0c;--c:#18181b;--c2:#26262b;--t:#f4f4f5;--m:#9a9aa2;--a:#ff7a1a;--g:#b6f23a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:0 12px 96px}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 2px}
+header b{font-size:22px;letter-spacing:2px}header b span{color:var(--a)}
+.hd{font-size:20px;font-weight:800;margin:8px 0}
+.card{background:var(--c);border-radius:16px;padding:14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.big{font-size:26px;font-weight:800;color:var(--a)}.m{color:var(--m)}small{color:var(--m)}
+.btn{background:var(--a);color:#111;border:0;border-radius:12px;padding:12px 14px;font-weight:700;font-size:15px;min-height:44px}
+.b2{background:var(--c2);color:var(--t)}.sm{min-height:36px;padding:6px 12px}.w{width:100%}
+.dng{background:#d92d20;color:#fff}
+.bt{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bt>*{flex:1}
+input,select,textarea{width:100%;background:var(--c2);color:var(--t);border:1px solid #333;border-radius:10px;padding:11px;font:inherit;margin:4px 0}
+.ck{display:flex;gap:10px;align-items:center;margin:10px 0}.ck input{width:22px;height:22px}
+svg.im,img.im{width:100%;background:var(--c2);border-radius:12px;display:block;margin-bottom:8px}img.im{max-height:240px;object-fit:contain}
+details summary{cursor:pointer;font-weight:600}details p{margin:6px 0}
+.dn1{border:2px solid var(--g)}.dn2{opacity:.5}
+.tm{position:sticky;top:0;z-index:5;background:var(--a);color:#111;font-weight:800;text-align:center;border-radius:12px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.grid i{color:var(--m);font-style:normal}.grid b{background:var(--c);border-radius:10px;padding:8px 0;min-height:52px;font-weight:600}
+.grid b small{display:block;font-size:11px}.grid .rs{color:var(--m)}.grid .ov{outline:2px solid var(--a)}.grid .td{background:var(--a);color:#111}.grid .td small{color:#111}
+.em{font-size:38px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#111;border-top:1px solid #2a2a2a;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;border:0;color:var(--m);padding:10px 0;font-size:11px}nav button span{display:block;font-size:20px}nav .on{color:var(--a)}
+#m{display:none;position:fixed;inset:0;background:#000b;z-index:20;align-items:flex-end}
+.sheet{background:var(--c);width:100%;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--g);color:#111;padding:8px 14px;border-radius:20px;font-weight:700;display:none;z-index:30}
+</style></head><body>
+<header><b>GYM <span>BUDDY</span></b><button class="btn b2 sm" onclick="sv()" aria-label="Settings">⚙</button></header>
+<div id="v"></div>
+<nav><button data-t="home" onclick="nv('home')"><span>🏠</span>Home</button><button data-t="cal" onclick="nv('cal')"><span>📅</span>Calendar</button><button data-t="ex" onclick="nv('ex')"><span>🏋️</span>Exercises</button><button data-t="diet" onclick="nv('diet')"><span>🥗</span>Diet</button><button data-t="hist" onclick="nv('hist')"><span>📈</span>History</button></nav>
+<div id="m"></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const K='gymbuddy_v1',DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const G=['Chest','Back','Lats','Shoulders','Biceps','Triceps','Legs','Quadriceps','Hamstrings','Glutes','Calves','Neck','Traps','Forearms','Abs & Core'];
+const EQ=['Dumbbell','Barbell','Machine','Cable','Bodyweight'];
+const C=['Breakfast','Lunch','Snacks','Dinner','Pre-workout','Post-workout','Protein-rich','Weight-gain','Fruits','Nuts','Healthy fats'];
+const TG={Chest:'Pectorals, front delts, triceps',Back:'Lats, rhomboids, traps, rear delts',Lats:'Lats, teres major, biceps',Shoulders:'Deltoids, triceps',Biceps:'Biceps, brachialis',Triceps:'Triceps',Legs:'Quads, hamstrings, glutes',Quadriceps:'Quadriceps',Hamstrings:'Hamstrings, glutes',Glutes:'Glutes, hamstrings',Calves:'Gastrocnemius, soleus',Neck:'Neck flexors and extensors',Traps:'Upper traps',Forearms:'Forearm flexors and extensors','Abs & Core':'Rectus abdominis, obliques'};
+/* Stick-figure poses: head, shoulder, hip, elbow, hand, knee, foot (x,y each) */
+const st=(a,h=[50,14])=>[...h,50,26,50,52,...a,50,72,50,92];
+const P={
+pr:[st([58,36,56,24]),st([54,18,52,2]),'Overhead press','Stand tall, core tight. Press overhead to full lockout, then lower to shoulder height.','Arching the lower back; pressing forward instead of up.','Brace your core and keep knees soft.'],
+cu:[st([53,42,54,56]),st([56,38,62,26]),'Curl','Elbows pinned to your sides. Curl up, squeeze, lower slowly.','Swinging the body; moving the elbows.','Choose a weight you can control.'],
+lat:[st([54,40,56,54]),st([66,28,80,26]),'Lateral raise','Slight elbow bend. Raise arms to shoulder height, lower slowly.','Shrugging; using momentum.','Go light and avoid swinging.'],
+ex:[st([54,14,44,24]),st([54,14,56,0]),'Overhead extension','Keep upper arms still beside your head. Extend until straight, then bend slowly.','Elbows flaring; arching the back.','Control the weight near your head.'],
+pd:[st([54,40,62,36]),st([54,40,56,56]),'Pushdown','Elbows tucked at sides. Push the handle down to full extension and return slowly.','Leaning over the weight; using shoulders.','Keep wrists neutral.'],
+sh:[st([52,42,52,58]),[50,12,50,23,50,52,52,38,52,52,50,72,50,92],'Shrug','Hold weight at your sides. Lift shoulders straight up, pause, lower.','Rolling the shoulders; bending elbows.','Keep neck neutral; do not overload your grip.'],
+sq:[st([56,34,60,30]),[44,28,44,40,38,66,54,50,56,42,62,68,52,92],'Squat','Feet shoulder-width. Sit hips back and down to parallel, then drive up.','Knees caving in; heels lifting; rounded back.','Use safety bars or a rack; keep chest up.'],
+lg:[st([52,40,52,56]),[50,22,50,34,50,58,52,48,52,62,68,66,76,92],'Lunge','Step forward, lower the back knee toward the floor, push back to start.','Leaning forward; short unstable steps.','Hold a support if balance is shaky.'],
+hg:[[26,40,36,44,62,56,40,56,40,72,62,74,60,92],st([52,40,52,56]),'Hip hinge','Soft knees, hinge at the hips with a flat back, then drive hips forward to stand.','Rounding the back; squatting instead of hinging.','Keep the weight close; stop if your back rounds.'],
+row:[[28,38,36,42,58,52,40,58,38,72,60,72,60,92],[28,38,36,42,58,52,50,46,44,56,60,72,60,92],'Row','Hinge forward with a flat back. Pull to your lower ribs, squeeze, lower.','Jerking with the torso; shrugging.','Keep neck neutral and back flat.'],
+bp:[[18,60,28,60,58,60,36,52,28,50,72,52,80,72],[18,60,28,60,58,60,28,44,28,28,72,52,80,72],'Bench press','Lie back, feet planted, shoulder blades pinched. Lower to mid-chest, press up.','Bouncing the weight; flaring elbows; lifting hips.','Use a spotter or safety pins.'],
+fly:[[18,60,28,60,58,60,38,52,46,48,72,52,80,72],[18,60,28,60,58,60,30,40,28,28,72,52,80,72],'Fly','Slight elbow bend. Open arms wide to chest level, squeeze back together.','Going too deep; turning it into a press.','Use lighter weight to protect shoulders.'],
+pu:[[12,60,22,64,56,70,30,76,22,84,72,78,88,84],[12,46,22,50,56,60,24,68,22,84,72,72,88,84],'Push-up','Hands under shoulders, body in a straight line. Lower chest to floor, push up.','Sagging hips; flared elbows.','Drop to your knees if form breaks.'],
+pull:[[48,18,50,32,50,56,54,18,54,4,50,76,50,92],[48,8,50,22,50,46,60,26,54,4,50,66,50,82],'Pull-up / pulldown','Grip slightly wider than shoulders. Pull chest toward the bar, lower with control.','Kipping; half reps.','Do not drop into a fully relaxed shoulder at the bottom.'],
+cr:[[18,70,28,72,56,72,26,64,20,66,70,58,78,72],[34,56,38,64,56,72,34,58,28,60,70,58,78,72],'Crunch','Lie back, curl shoulders up using the abs, lower slowly.','Pulling on the neck; using momentum.','Keep your lower back pressed down.'],
+pl:[[12,58,22,62,58,68,24,80,36,82,76,72,90,82],[12,58,22,62,58,64,24,80,36,82,76,70,90,82],'Plank','Forearms down, body in a straight line, brace abs and glutes, hold.','Sagging or piking hips.','Stop when form breaks.'],
+cf:[st([52,40,52,54]),[50,10,50,22,50,48,52,38,52,52,50,68,50,86],'Calf raise','Rise onto your toes as high as possible, pause, lower for a full stretch.','Bouncing; short range of motion.','Hold a support for balance.'],
+lx:[[30,24,32,36,34,58,42,50,46,60,60,58,58,84],[30,24,32,36,34,58,42,50,46,60,60,58,88,58],'Leg extension / press','Sit with your back supported. Extend legs until straight, lower slowly.','Swinging; slamming the knees straight.','Use moderate weight.'],
+br:[[16,70,26,70,52,70,32,70,40,70,66,56,70,72],[16,70,26,68,52,54,34,70,42,70,66,58,70,72],'Glute bridge','Lie back, feet flat. Drive hips up, squeeze glutes at the top, lower.','Overarching the lower back; pushing through toes.','Keep ribs down; control any added load.'],
+nk:[st([52,42,52,56]),st([52,42,52,56],[58,18]),'Neck','Move the head slowly through a small range against light resistance.','Fast jerky movement; heavy load.','Keep resistance very light and stop on any pain.'],
+wc:[[30,24,32,36,34,58,46,54,62,58,60,60,58,84],[30,24,32,36,34,58,46,54,62,48,60,60,58,84],'Wrist curl','Rest forearms on thighs, palms up. Curl wrists up, lower slowly.','Lifting the forearms; going too heavy.','Use light weights to protect the wrists.']};
+P.lcu=[P.lx[1],P.lx[0],'Leg curl','Curl heels toward glutes, squeeze, return slowly.','Lifting hips; jerking.','Avoid excessive weight.'];
+const fr=(p,q,k,x)=>{const[hx,hy,sx,sy,px,py,ex,ey,wx,wy,kx,ky,fx,fy]=p,fl=Math.max(hy,py,wy,ky,fy,ey)+4;
+let s=`<g transform="translate(${x})" fill="none" stroke-linecap="round" stroke-width="4"><path stroke="#3a3a3a" stroke-width="2" d="M0 ${fl}H100"/>`;
+if(k=='bp'||k=='fly')s+='<path stroke="#555" stroke-width="5" d="M12 67H66"/>';
+if(k=='pull')s+='<path stroke="#888" d="M36 3H72"/>';
+if(q=='Machine')s+=`<path stroke="#555" stroke-width="6" d="M${sx-9} ${sy-4}L${px-9} ${py+4}"/>`;
+s+=`<path stroke="#f4f4f5" d="M${sx} ${sy}L${px} ${py}L${kx} ${ky}L${fx} ${fy}"/><path stroke="#ff7a1a" d="M${sx} ${sy}L${ex} ${ey}L${wx} ${wy}"/><circle cx="${hx}" cy="${hy}" r="7" fill="#f4f4f5" stroke="none"/>`;
+if(q=='Barbell')s+=`<path stroke="#b6f23a" stroke-width="3" d="M${wx-13} ${wy}H${wx+13}"/><circle cx="${wx-13}" cy="${wy}" r="5" fill="#b6f23a" stroke="none"/><circle cx="${wx+13}" cy="${wy}" r="5" fill="#b6f23a" stroke="none"/>`;
+if(q=='Dumbbell')s+=`<path stroke="#b6f23a" stroke-width="7" d="M${wx-5} ${wy}H${wx+5}"/>`;
+if(q=='Cable')s+=`<path stroke="#b6f23a" stroke-width="1.5" d="M${wx} ${wy}L${wx+12} ${/pd|pull|ex/.test(k)?3:fl-2}"/>`;
+return s+'</g>'};
+const svg=e=>{if(e.img)return`<img class="im" src="${e.img}" alt="${esc(e.n)}">`;const a=P[e.p]||P.bp;
+return`<svg class="im" viewBox="0 0 210 110" role="img" aria-label="${esc(e.n)} start and end position">${fr(a[0],e.q,e.p,0)}${fr(a[1],e.q,e.p,110)}<text x="105" y="52" fill="#ff7a1a" font-size="14" text-anchor="middle">→</text><text x="50" y="108" fill="#9a9aa2" font-size="8" text-anchor="middle">START</text><text x="160" y="108" fill="#9a9aa2" font-size="8" text-anchor="middle">END</text></svg>`};
+const XS=`Chest|Barbell|Barbell Bench Press|bp|4|8-10|90
+Chest|Dumbbell|Dumbbell Bench Press|bp|4|10|75
+Chest|Dumbbell|Dumbbell Fly|fly|3|12|60
+Chest|Machine|Machine Chest Press|bp|3|12|60
+Chest|Cable|Cable Crossover|fly|3|12|60
+Chest|Bodyweight|Push-Up|pu|3|15|45
+Back|Barbell|Barbell Row|row|4|8-10|90
+Back|Dumbbell|One-Arm Dumbbell Row|row|3|10|60
+Back|Machine|Seated Machine Row|row|3|12|60
+Back|Cable|Seated Cable Row|row|3|12|60
+Back|Barbell|Deadlift|hg|3|5|120
+Lats|Bodyweight|Pull-Up|pull|3|8|90
+Lats|Cable|Lat Pulldown|pull|4|10-12|75
+Lats|Cable|Straight-Arm Pulldown|pd|3|12|60
+Lats|Machine|Assisted Pull-Up Machine|pull|3|10|75
+Lats|Dumbbell|Dumbbell Pullover|fly|3|12|60
+Shoulders|Barbell|Barbell Overhead Press|pr|4|8|90
+Shoulders|Dumbbell|Dumbbell Shoulder Press|pr|4|10|75
+Shoulders|Dumbbell|Dumbbell Lateral Raise|lat|3|12-15|45
+Shoulders|Machine|Machine Shoulder Press|pr|3|12|60
+Shoulders|Cable|Cable Lateral Raise|lat|3|15|45
+Shoulders|Bodyweight|Pike Push-Up|pu|3|10|60
+Biceps|Barbell|Barbell Curl|cu|3|10|60
+Biceps|Dumbbell|Dumbbell Curl|cu|3|12|45
+Biceps|Machine|Machine Preacher Curl|cu|3|12|45
+Biceps|Cable|Cable Curl|cu|3|12|45
+Biceps|Bodyweight|Chin-Up|pull|3|8|90
+Triceps|Barbell|EZ-Bar Skull Crusher|ex|3|10|60
+Triceps|Dumbbell|Overhead Dumbbell Extension|ex|3|12|60
+Triceps|Machine|Machine Triceps Press|pd|3|12|60
+Triceps|Cable|Cable Pushdown|pd|3|12|45
+Triceps|Bodyweight|Diamond Push-Up|pu|3|12|45
+Legs|Barbell|Barbell Back Squat|sq|4|8|120
+Legs|Dumbbell|Goblet Squat|sq|3|12|75
+Legs|Machine|Leg Press|lx|4|12|90
+Legs|Bodyweight|Bodyweight Lunge|lg|3|12|60
+Legs|Dumbbell|Dumbbell Walking Lunge|lg|3|12|60
+Quadriceps|Machine|Leg Extension|lx|3|12-15|60
+Quadriceps|Barbell|Front Squat|sq|3|8|90
+Quadriceps|Dumbbell|Dumbbell Bulgarian Split Squat|lg|3|10|75
+Quadriceps|Bodyweight|Bodyweight Squat|sq|3|20|45
+Hamstrings|Barbell|Romanian Deadlift|hg|3|10|90
+Hamstrings|Dumbbell|Dumbbell Romanian Deadlift|hg|3|12|75
+Hamstrings|Machine|Seated Leg Curl|lcu|3|12|60
+Hamstrings|Cable|Standing Cable Leg Curl|lcu|3|12|45
+Hamstrings|Bodyweight|Single-Leg Glute Bridge|br|3|12|45
+Glutes|Barbell|Barbell Hip Thrust|br|4|10|90
+Glutes|Dumbbell|Dumbbell Sumo Squat|sq|3|12|60
+Glutes|Machine|Hip Abduction Machine|lx|3|15|45
+Glutes|Cable|Cable Pull-Through|hg|3|12|60
+Glutes|Bodyweight|Glute Bridge|br|3|15|45
+Calves|Machine|Standing Calf Raise Machine|cf|4|15|45
+Calves|Dumbbell|Dumbbell Calf Raise|cf|3|15|45
+Calves|Barbell|Barbell Calf Raise|cf|3|15|45
+Calves|Bodyweight|Bodyweight Calf Raise|cf|3|20|30
+Neck|Bodyweight|Neck Flexion and Extension|nk|2|15|30
+Neck|Machine|Neck Machine|nk|3|12|45
+Traps|Barbell|Barbell Shrug|sh|4|12|60
+Traps|Dumbbell|Dumbbell Shrug|sh|4|12|60
+Traps|Machine|Machine Shrug|sh|3|12|60
+Traps|Cable|Cable Shrug|sh|3|12|45
+Forearms|Barbell|Barbell Wrist Curl|wc|3|15|45
+Forearms|Dumbbell|Dumbbell Wrist Curl|wc|3|15|45
+Forearms|Dumbbell|Reverse Dumbbell Curl|cu|3|12|45
+Forearms|Cable|Cable Wrist Curl|wc|3|15|45
+Forearms|Bodyweight|Dead Hang|pull|3|30s|45
+Abs & Core|Bodyweight|Crunch|cr|3|20|30
+Abs & Core|Bodyweight|Plank|pl|3|45s|30
+Abs & Core|Cable|Cable Crunch|cr|3|15|45
+Abs & Core|Machine|Ab Crunch Machine|cr|3|15|45
+Abs & Core|Dumbbell|Weighted Crunch|cr|3|15|45
+Abs & Core|Barbell|Barbell Rollout|pl|3|10|60`;
+const FS=`Breakfast|Poha with peanuts|1 plate (200g)|300|7|50|8|🍚
+Breakfast|Egg bhurji + 2 roti|2 eggs, 2 roti|420|20|45|16|🍳
+Breakfast|Idli + sambar|3 idli|250|9|48|3|🥣
+Lunch|Rice, dal and sabzi|1 plate|550|18|90|10|🍛
+Lunch|Chicken curry + rice|150g chicken, 1 cup rice|600|40|65|18|🍗
+Lunch|Rajma chawal|1 plate|520|17|85|8|🫘
+Snacks|Roasted chana|50g|180|10|28|3|🥜
+Snacks|Sprouts chaat|1 bowl|150|9|25|1|🥗
+Snacks|Banana milkshake|1 glass|280|9|45|7|🥤
+Dinner|Paneer bhurji + 2 roti|100g paneer, 2 roti|480|24|40|24|🧀
+Dinner|Egg curry + 2 roti|2 eggs, 2 roti|450|20|42|20|🥘
+Dinner|Soya chunk curry + rice|50g soya, 1 cup rice|500|28|70|9|🍲
+Pre-workout|Banana + peanut butter|1 banana, 1 tbsp|200|5|30|8|🍌
+Pre-workout|Oats with milk|50g oats|300|12|45|7|🥣
+Pre-workout|Dates + black coffee|4 dates|110|1|28|0|☕
+Post-workout|Boiled eggs|3 eggs|210|18|1|15|🥚
+Post-workout|Milk + banana|1 glass + 1 banana|300|12|50|6|🥛
+Post-workout|Curd rice|1 bowl|250|8|40|6|🍚
+Protein-rich|Grilled chicken breast|100g|165|31|0|4|🍗
+Protein-rich|Paneer|100g|265|18|4|20|🧀
+Protein-rich|Soya chunks (dry)|50g|170|26|16|1|🫘
+Weight-gain|Peanut butter roti|2 roti + 2 tbsp|450|15|45|24|🥪
+Weight-gain|Banana dates milk shake|1 big glass|450|14|75|10|🥤
+Weight-gain|Rice + ghee + dal|1 plate|600|17|95|16|🍛
+Fruits|Banana|1 medium|105|1|27|0|🍌
+Fruits|Apple|1 medium|95|0|25|0|🍎
+Fruits|Papaya|1 cup|60|1|15|0|🍈
+Nuts|Almonds|30g|175|6|6|15|🌰
+Nuts|Peanuts|30g|170|8|5|14|🥜
+Nuts|Cashews|30g|165|5|9|13|🥜
+Healthy fats|Ghee|1 tbsp|120|0|0|14|🧈
+Healthy fats|Coconut|30g|105|1|5|10|🥥
+Healthy fats|Flax or chia seeds|1 tbsp|55|2|3|4|🌱`;
+const def=()=>{const ex=XS.split('\n').map((l,i)=>{const[g,q,n,p,s,r,t]=l.split('|');return{id:i+1,g,q,n,p,s:+s,r,t:+t}});
+const food=FS.split('\n').map((l,i)=>{const[c,n,sv,k,p,cb,f,em]=l.split('|');return{id:i+1,c,n,sv,k:+k,p:+p,cb:+cb,f:+f,em}});
+const pk=gs=>gs.flatMap(g=>ex.filter(e=>e.g==g).slice(0,3).map(e=>e.id));
+const pl=[[],['Chest','Triceps'],['Back','Biceps'],['Legs','Calves'],['Shoulders','Traps'],['Lats','Forearms'],['Abs & Core','Glutes']];
+return{ex,food,sched:pl.map(g=>({rest:!g.length,ex:pk(g)})),over:{},hist:[],cur:null,nx:1000}};
+let S,T='home',M=new Date(),E=null,F={g:'',q:''},DF='',XI='',R=0,tI=0;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}if(!S||!S.ex)S=def();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Storage full or blocked')}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)};
+const show=h=>{$('#m').innerHTML='<div class="sheet">'+h+'</div>';$('#m').style.display='flex'},hide=()=>$('#m').style.display='none';
+const dk=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const plan=d=>S.over[dk(d)]||S.sched[d.getDay()],gx=id=>S.ex.find(e=>e.id==id),exs=p=>p.ex.map(gx).filter(Boolean);
+const opt=(a,s)=>a.map(x=>`<option ${x==s?'selected':''}>${esc(x)}</option>`).join('');
+const exOpts=()=>'<option value="">+ Add exercise…</option>'+G.map(g=>`<optgroup label="${g}">`+S.ex.filter(e=>e.g==g).map(e=>`<option value="${e.id}">${esc(e.n)}</option>`).join('')+'</optgroup>').join('');
+const info=e=>{const a=P[e.p]||P.bp;return`<details><summary>How to, mistakes, safety</summary><p><b>Target:</b> ${esc(TG[e.g]||e.g)}</p><p><b>How:</b> ${esc(e.h||a[3])}</p><p><b>Mistakes:</b> ${esc(e.mi||a[4])}</p><p><b>Safety:</b> ${esc(e.sf||a[5])}</p><p><a style="color:var(--a)" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' form')}">▶ Watch form video</a></p></details>`};
+function nv(t){T=t;render();scrollTo(0,0)}
+function render(){$('#v').innerHTML={home,cal,ex:xv,diet:fv,hist:hv,w:wv}[T]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==T));updT()}
+function home(){const d=new Date(),p=plan(d),l=exs(p),gs=[...new Set(l.map(e=>e.g))],mins=Math.round(l.reduce((a,e)=>a+e.s*(40+e.t),0)/60);
+let h=`<div class="hd">${d.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div>`;
+if(p.rest||!l.length)return h+`<div class="card"><div class="big">😴 REST DAY</div><p class="m">Recover, eat well and sleep. Change this in Calendar.</p></div>`;
+return h+`<div class="card"><div class="m">TODAY’S WORKOUT</div><div class="big">${gs.map(esc).join(' + ')}</div><p class="m">${l.length} exercises · about ${mins} min</p><button class="btn w" onclick="startW()">${S.cur?'Resume':'Start'} Workout</button></div>`+l.map(e=>`<div class="card row"><span>${esc(e.n)}</span><small>${e.s} × ${esc(e.r)}</small></div>`).join('')}
+function startW(){if(!S.cur){S.cur={d:dk(new Date()),t0:Date.now(),it:exs(plan(new Date())).map(e=>({id:e.id,s:0,w:''}))};save()}nv('w')}
+function wv(){const c=S.cur;if(!c){T='home';return home()}
+let h=`<div class="hd">Workout</div><div id="tm" class="card tm" onclick="R=0;updT()">Tap ⏱ on an exercise to start rest</div>`;
+c.it.forEach((x,i)=>{const e=gx(x.id);if(!e)return;h+=`<div class="card ${x.s?'dn'+x.s:''}">${svg(e)}<b>${esc(e.n)}</b><p class="m">${e.s} sets × ${esc(e.r)} · rest ${e.t}s</p>${info(e)}<input type="number" inputmode="decimal" placeholder="Weight used (kg)" value="${esc(x.w)}" onchange="S.cur.it[${i}].w=this.value;save()"><div class="bt"><button class="btn" onclick="mk(${i},1)">${x.s==1?'Undo':'✓ Done'}</button><button class="btn b2" onclick="rt(${e.t})">⏱ Rest</button><button class="btn b2" onclick="mk(${i},2)">${x.s==2?'Undo':'Skip'}</button><button class="btn b2" onclick="rmW(${i})">Remove</button></div></div>`});
+return h+`<select onchange="addW(this.value)">${exOpts()}</select><button class="btn w" onclick="fin()">Finish workout</button>`}
+function mk(i,s){const x=S.cur.it[i];x.s=x.s==s?0:s;save();render()}
+function rmW(i){S.cur.it.splice(i,1);save();render()}
+function addW(v){if(v){S.cur.it.push({id:+v,s:0,w:''});save();render()}}
+function rt(s){clearInterval(tI);R=s;updT();tI=setInterval(()=>{R--;if(R<=0){clearInterval(tI);R=0;navigator.vibrate&&navigator.vibrate(300);toast('Rest over: next set!')}updT()},1000)}
+function updT(){const e=$('#tm');if(e)e.textContent=R>0?`⏱ Rest ${R}s (tap to stop)`:'Tap ⏱ on an exercise to start rest'}
+function fin(){const c=S.cur;S.hist.unshift({d:c.d,m:Math.max(1,Math.round((Date.now()-c.t0)/60000)),it:c.it.map(x=>({n:gx(x.id)?.n||'Deleted exercise',s:x.s,w:x.w}))});S.cur=null;save();toast('Workout saved');nv('hist')}
+function cal(){const y=M.getFullYear(),m=M.getMonth(),f=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),td=dk(new Date());
+let h=`<div class="row hd"><button class="btn b2 sm" onclick="mo(-1)">‹</button>${M.toLocaleDateString('en-IN',{month:'long',year:'numeric'})}<button class="btn b2 sm" onclick="mo(1)">›</button></div><div class="grid">`+DN.map(d=>`<i>${d[0]}</i>`).join('')+'<span></span>'.repeat(0);
+for(let i=0;i<f;i++)h+='<span></span>';
+for(let d=1;d<=n;d++){const dt=new Date(y,m,d),k=dk(dt),p=plan(dt);h+=`<b class="${p.rest?'rs':''} ${S.over[k]?'ov':''} ${k==td?'td':''}" onclick="ep('d','${k}')">${d}<small>${p.rest?'Rest':exs(p).length+' ex'}</small></b>`}
+return h+`</div><p class="m">Tap a date to change only that day (orange outline = edited). The weekly plan below repeats every week.</p><div class="hd">Weekly plan</div>`+S.sched.map((p,i)=>`<div class="card row" onclick="ep('w',${i})"><b>${DN[i]}</b><span class="m">${p.rest?'Rest day':[...new Set(exs(p).map(e=>e.g))].join(', ')||'Empty'}</span></div>`).join('')}
+function mo(n){M=new Date(M.getFullYear(),M.getMonth()+n,1);render()}
+function ep(t,k){E={t,k,p:JSON.parse(JSON.stringify(t=='d'?plan(new Date(k+'T00:00')):S.sched[k]))};em()}
+function em(){const p=E.p;show(`<div class="hd">${E.t=='d'?E.k:DN[E.k]+' (every week)'}</div><label class="ck"><input type="checkbox" ${p.rest?'checked':''} onchange="E.p.rest=this.checked"> Rest day</label>`+p.ex.map((id,i)=>gx(id)?`<div class="card row">${esc(gx(id).n)}<button class="btn b2 sm" onclick="E.p.ex.splice(${i},1);em()">✕</button></div>`:'').join('')+`<select onchange="ag(this.value)"><option value="">+ Add a muscle group…</option>${G.map(g=>`<option>${g}</option>`).join('')}</select><select onchange="ae(this.value)">${exOpts()}</select><div class="bt"><button class="btn" onclick="sp()">Save</button>${E.t=='d'&&S.over[E.k]?'<button class="btn b2" onclick="rs()">Reset to weekly</button>':''}<button class="btn b2" onclick="hide()">Cancel</button></div>`)}
+function ag(g){if(g){S.ex.filter(e=>e.g==g&&!E.p.ex.includes(e.id)).slice(0,3).forEach(e=>E.p.ex.push(e.id));E.p.rest=false;em()}}
+function ae(v){if(v){E.p.ex.push(+v);E.p.rest=false;em()}}
+function sp(){if(E.t=='d')S.over[E.k]=E.p;else S.sched[E.k]=E.p;save();hide();render()}
+function rs(){delete S.over[E.k];save();hide();render()}
+function xv(){const l=S.ex.filter(e=>(!F.g||e.g==F.g)&&(!F.q||e.q==F.q));
+return`<div class="hd">Exercises</div><div class="bt"><select onchange="F.g=this.value;render()"><option value="">All muscles</option>${G.map(g=>`<option ${g==F.g?'selected':''}>${g}</option>`).join('')}</select><select onchange="F.q=this.value;render()"><option value="">All equipment</option>${EQ.map(g=>`<option ${g==F.q?'selected':''}>${g}</option>`).join('')}</select></div><button class="btn w" onclick="xf(0)">+ Add exercise</button>`+l.map(e=>`<details class="card"><summary>${esc(e.n)}<br><small>${esc(e.g)} · ${esc(e.q)} · ${e.s} × ${esc(e.r)} · rest ${e.t}s</small></summary><div style="margin-top:8px">${svg(e)}${info(e)}<div class="bt"><button class="btn b2" onclick="xf(${e.id})">Edit</button><button class="btn b2" onclick="xd(${e.id})">Delete</button></div></div></details>`).join('')}
+function xf(id){const e=id?gx(id):{g:G[0],q:EQ[0],p:'bp',s:3,r:'10',t:60};XI=e.img||'';
+show(`<div class="hd">${id?'Edit':'Add'} exercise</div><input id="fn" placeholder="Name" value="${esc(e.n)}"><select id="fg">${opt(G,e.g)}</select><select id="fq">${opt(EQ,e.q)}</select><select id="fp">${Object.keys(P).map(k=>`<option value="${k}" ${k==e.p?'selected':''}>Movement: ${P[k][2]}</option>`).join('')}</select><div class="bt"><input id="fs" type="number" placeholder="Sets" value="${e.s}"><input id="fr" placeholder="Reps" value="${esc(e.r)}"><input id="ft" type="number" placeholder="Rest (s)" value="${e.t}"></div><textarea id="fh" placeholder="Instructions (blank = default for this movement)">${esc(e.h)}</textarea><textarea id="fm" placeholder="Common mistakes">${esc(e.mi)}</textarea><textarea id="ff" placeholder="Safety tips">${esc(e.sf)}</textarea><p class="m">Own picture (optional, replaces the drawing):</p><input type="file" accept="image/*" onchange="im(this)"><div class="bt"><button class="btn" onclick="xs(${id})">Save</button>${XI?'<button class="btn b2" onclick="XI=\'\';toast(\'Image removed\')">Remove image</button>':''}<button class="btn b2" onclick="hide()">Cancel</button></div>`)}
+function im(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,320/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);XI=c.toDataURL('image/jpeg',.7);toast('Image ready, tap Save')};i.src=r.result};r.readAsDataURL(f)}
+function xs(id){const n=$('#fn').value.trim();if(!n)return toast('Name needed');const o={n,g:$('#fg').value,q:$('#fq').value,p:$('#fp').value,s:+$('#fs').value||3,r:$('#fr').value||'10',t:+$('#ft').value||60,h:$('#fh').value,mi:$('#fm').value,sf:$('#ff').value,img:XI};
+if(id)Object.assign(gx(id),o);else S.ex.push({id:S.nx++,...o});save();hide();render()}
+function xd(id){show(`<div class="hd">Delete “${esc(gx(id).n)}”?</div><div class="bt"><button class="btn dng" onclick="S.ex=S.ex.filter(e=>e.id!=${id});save();hide();render()">Delete</button><button class="btn b2" onclick="hide()">Cancel</button></div>`)}
+function fv(){const l=S.food.filter(f=>!DF||f.c==DF);
+return`<div class="hd">Diet</div><select onchange="DF=this.value;render()"><option value="">All categories</option>${C.map(c=>`<option ${c==DF?'selected':''}>${c}</option>`).join('')}</select><button class="btn w" onclick="ff(0)">+ Add food</button><div class="card"><b>Budget muscle-gain combos</b><p>Rice + dal + curd + 2 eggs<br>Roti + soya chunk curry + glass of milk<br>Banana + peanuts + milk shake<br>Roasted chana + peanut chikki + banana</p></div>`+l.map(f=>`<div class="card row"><span class="em">${esc(f.em)}</span><div style="flex:1"><b>${esc(f.n)}</b><br><small>${esc(f.sv)} · ${esc(f.c)}</small><br>🔥 ${f.k} kcal · P ${f.p}g · C ${f.cb}g · F ${f.f}g</div><div><button class="btn b2 sm" onclick="ff(${f.id})">Edit</button><br><button class="btn b2 sm" style="margin-top:4px" onclick="fd(${f.id})">Del</button></div></div>`).join('')}
+function ff(id){const f=id?S.food.find(x=>x.id==id):{c:C[0],k:0,p:0,cb:0,f:0,em:'🍽️'};
+show(`<div class="hd">${id?'Edit':'Add'} food</div><select id="gc">${opt(C,f.c)}</select><input id="gn" placeholder="Name" value="${esc(f.n)}"><input id="gs" placeholder="Serving size" value="${esc(f.sv)}"><input id="ge" placeholder="Emoji picture" value="${esc(f.em)}"><div class="bt"><input id="gk" type="number" placeholder="kcal" value="${f.k}"><input id="gp" type="number" placeholder="Protein g" value="${f.p}"></div><div class="bt"><input id="gb" type="number" placeholder="Carbs g" value="${f.cb}"><input id="gf" type="number" placeholder="Fat g" value="${f.f}"></div><div class="bt"><button class="btn" onclick="fs(${id})">Save</button><button class="btn b2" onclick="hide()">Cancel</button></div>`)}
+function fs(id){const n=$('#gn').value.trim();if(!n)return toast('Name needed');const o={c:$('#gc').value,n,sv:$('#gs').value,em:$('#ge').value||'🍽️',k:+$('#gk').value||0,p:+$('#gp').value||0,cb:+$('#gb').value||0,f:+$('#gf').value||0};
+if(id)Object.assign(S.food.find(x=>x.id==id),o);else S.food.push({id:S.nx++,...o});save();hide();render()}
+function fd(id){S.food=S.food.filter(x=>x.id!=id);save();render()}
+function hv(){return`<div class="hd">History</div>`+(S.hist.length?S.hist.map((h,i)=>`<details class="card"><summary>${esc(h.d)} · ${h.m} min · ${h.it.filter(x=>x.s==1).length}/${h.it.length} done</summary>`+h.it.map(x=>`<p>${x.s==1?'✅':x.s==2?'⏭':'⬜'} ${esc(x.n)}${x.w?' · '+esc(x.w)+' kg':''}</p>`).join('')+`<button class="btn b2 sm" onclick="S.hist.splice(${i},1);save();render()">Delete entry</button></details>`).join(''):'<p class="m">No workouts yet. Finish a workout and it shows up here.</p>')}
+function sv(){show(`<div class="hd">Settings · Data management</div><b>Export</b><textarea id="xo" rows="3" readonly onclick="this.select()">${esc(JSON.stringify(S))}</textarea><button class="btn b2 w" onclick="cp()">Copy export text</button><p><b>Import</b></p><textarea id="xi" rows="3" placeholder="Paste exported text here"></textarea><button class="btn b2 w" onclick="ip()">Import</button><p></p><button class="btn dng w" onclick="dc()">DELETE EVERYTHING</button><button class="btn b2 w" style="margin-top:8px" onclick="hide()">Close</button>`)}
+function cp(){const t=$('#xo');t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('Copied'),()=>toast('Press and copy the selected text'))}catch(e){toast('Press and copy the selected text')}}
+function ip(){try{const o=JSON.parse($('#xi').value);if(!Array.isArray(o.ex)||!Array.isArray(o.sched))throw 0;S=o;save();hide();render();toast('Imported')}catch(e){toast('That is not valid GYM BUDDY data')}}
+function dc(){show(`<div class="hd">Delete everything?</div><p>This permanently deletes all saved schedules, custom exercises, diet changes, workout history, settings and uploaded images, and resets GYM BUDDY to its default setup. Other browser data is not touched.</p><p>Type <b>DELETE</b> to confirm.</p><input id="dt" autocomplete="off" oninput="$('#dx').disabled=this.value!=='DELETE'"><div class="bt"><button id="dx" class="btn dng" disabled onclick="dx()">Delete everything</button><button class="btn b2" onclick="hide()">Cancel</button></div>`)}
+function dx(){try{localStorage.removeItem(K)}catch(e){}S=def();M=new Date();T='home';hide();render();toast('Everything deleted')}
+render();
+</script></body></html>
